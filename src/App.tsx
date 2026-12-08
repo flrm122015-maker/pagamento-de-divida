@@ -90,6 +90,7 @@ function App() {
   const [busca, setBusca] = useState("");
   const [modal, setModal] = useState(false);
   const [modalRecebimento, setModalRecebimento] = useState(false);
+  const [modalWhatsApp, setModalWhatsApp] = useState(false);
   const [recebimentoEditando, setRecebimentoEditando] = useState<number | null>(null);
   const [valorRecebimento, setValorRecebimento] = useState("");
   const [dataRecebimento, setDataRecebimento] = useState("");
@@ -460,7 +461,7 @@ function App() {
     await carregar();
   }
 
-  function enviarWhatsApp() {
+  function enviarWhatsApp(tipo: "normal" | "business") {
     if (!selecionada) return;
 
     const recebimentos = obterRecebimentos(selecionada)
@@ -491,8 +492,27 @@ function App() {
       ? selecionada.telefone
       : "55" + selecionada.telefone;
 
-    window.open(`https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`, "_blank");
+    const texto = encodeURIComponent(mensagem);
+    const fallback = `https://wa.me/${numero}?text=${texto}`;
+
+    setModalWhatsApp(false);
+
+    if (/Android/i.test(navigator.userAgent)) {
+      const pacote = tipo === "business"
+        ? "com.whatsapp.w4b"
+        : "com.whatsapp";
+
+      const intent =
+        `intent://send?phone=${numero}&text=${texto}` +
+        `#Intent;scheme=whatsapp;package=${pacote};` +
+        `S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+
+      window.location.href = intent;
+    } else {
+      window.open(fallback, "_blank");
+    }
   }
+
   function abrirDetalhe(d: Divida) {
     setSelecionada(d);
     setTela("detalhe");
@@ -817,7 +837,7 @@ function App() {
             )}
           </div>
 
-          <button className="whatsapp-btn" onClick={enviarWhatsApp}>
+          <button className="whatsapp-btn" onClick={() => setModalWhatsApp(true)}>
             <MessageCircle size={20}/> Enviar atualização pelo WhatsApp
           </button>
           <button className="delete-btn" onClick={excluirDivida}><Trash2 size={16}/> Excluir dívida</button>
@@ -835,6 +855,40 @@ function App() {
           <Plus size={23}/><span>Nova dívida</span>
         </button>
       </nav>
+
+      {modalWhatsApp && (
+        <div className="modal-overlay" onClick={() => setModalWhatsApp(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <span>ESCOLHER APLICATIVO</span>
+                <h2>Como deseja enviar?</h2>
+              </div>
+              <button className="icon-btn" onClick={() => setModalWhatsApp(false)}>
+                <X />
+              </button>
+            </div>
+
+            <p className="payment-hint">
+              Selecione qual versão do WhatsApp deseja utilizar para enviar a atualização ao cliente.
+            </p>
+
+            <button
+              className="primary-btn full"
+              onClick={() => enviarWhatsApp("normal")}
+            >
+              <MessageCircle size={19} /> WhatsApp normal
+            </button>
+
+            <button
+              className="whatsapp-btn"
+              onClick={() => enviarWhatsApp("business")}
+            >
+              <MessageCircle size={19} /> WhatsApp Business
+            </button>
+          </div>
+        </div>
+      )}
 
       {modalCliente && (
         <div className="modal-overlay" onClick={() => setModalCliente(false)}>
